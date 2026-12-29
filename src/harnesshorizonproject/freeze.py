@@ -6,9 +6,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import store
-
-SKIP_DIRS = {".git", ".harness", ".venv", "venv", "__pycache__", "node_modules"}
+from . import outcomes, store
+from .store import SKIP_DIRS
 
 
 @dataclass(frozen=True)
@@ -59,13 +58,26 @@ def python_files(root: Path, paths: list[Path]) -> list[Path]:
     return found
 
 
-def freeze(root: Path, paths: list[Path]) -> dict:
-    """Freeze every function in the given files. Files frozen earlier are kept."""
+def freeze(root: Path, paths: list[Path], commands: list[str] | None = None) -> dict:
+    """Freeze every function in the given files, and save what the example commands print.
+
+    Files frozen earlier are kept. Without new commands, the commands saved earlier are rerun,
+    so freezing again approves the current behavior.
+    """
     data = store.load(root) or {"version": 1, "files": {}}
     for file in python_files(root, paths):
         functions = find_functions(file.read_text())
         rel = file.relative_to(root).as_posix()
         data["files"][rel] = {name: asdict(record) for name, record in functions.items()}
+
+    if commands is None:
+        commands = [run["command"] for run in data.get("outputs", [])]
+    runs = outcomes.record(root, commands)
+    failed = [run for run in runs if run["error"]]
+    if failed:
+        raise RuntimeError(f"Couldn't save the output of `{failed[0]['command']}`: {failed[0]['error']}")
+    data["outputs"] = runs
+
     data["frozen_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     store.save(root, data)
     return data

@@ -6,6 +6,9 @@ from pathlib import Path
 HARNESS_DIR = ".harness"
 FROZEN_FILE = "frozen.json"
 
+# Folders that are never frozen or copied when running example commands
+SKIP_DIRS = {".git", HARNESS_DIR, ".venv", "venv", "__pycache__", "node_modules"}
+
 
 def frozen_path(root: Path) -> Path:
     return root / HARNESS_DIR / FROZEN_FILE
