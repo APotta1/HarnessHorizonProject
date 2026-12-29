@@ -57,11 +57,13 @@ def python_files(root: Path, paths: list[Path]) -> list[Path]:
     return found
 
 
-def freeze(root: Path, paths: list[Path], commands: list[str] | None = None) -> dict:
-    """Freeze every function in the given files, and save what the example commands print.
+def freeze(
+    root: Path, paths: list[Path], commands: list[str] | None = None, tests_command: str | None = None
+) -> dict:
+    """Freeze every function in the given files, save what the example commands print, and which tests pass.
 
-    Files frozen earlier are kept. Without new commands, the commands saved earlier are rerun,
-    so freezing again approves the current behavior. Freezing a file also locks any of its
+    Files frozen earlier are kept. Without new commands or a tests command, the ones saved earlier are
+    rerun, so freezing again approves the current behavior. Freezing a file also locks any of its
     functions that were unfrozen.
     """
     data = store.load(root) or {"version": 1, "files": {}}
@@ -82,9 +84,16 @@ def freeze(root: Path, paths: list[Path], commands: list[str] | None = None) -> 
         raise RuntimeError(f"Couldn't save the output of `{failed[0]['command']}`: {failed[0]['error']}")
     data["outputs"] = runs
 
+    if tests_command is None and data.get("tests"):
+        tests_command = data["tests"]["command"]
+    if tests_command:
+        data["tests"] = outcomes.record_tests(root, tests_command)
+    tests_note = f", {len(data['tests']['passed'])} passing test(s)" if data.get("tests") else ""
+
     data["frozen_at"] = store.now()
     store.log_event(
-        data, "freeze", f"{frozen_count} functions in {len(files)} file(s), {len(runs)} expected output(s)"
+        data, "freeze",
+        f"{frozen_count} functions in {len(files)} file(s), {len(runs)} expected output(s){tests_note}",
     )
     store.save(root, data)
     return data

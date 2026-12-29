@@ -74,7 +74,7 @@
   {% if report.clean %}
   <div class="banner ok">✅ Nothing frozen has changed.</div>
   {% else %}
-  <div class="banner bad">❌ {{ report.changed|length }} frozen function(s) changed and {{ report.different|length }} expected output(s) different.</div>
+  <div class="banner bad">❌ Changed: {{ plural(report.changed|length, "frozen function") }}, {{ plural(report.different|length, "expected output") }}{% if report.tests_total %}, {{ plural(report.failing_tests|length, "test") }} no longer passing{% endif %}.</div>
   {% endif %}
 
   <div class="cards">
@@ -154,6 +154,22 @@
     {% endfor %}
   </div>
 
+  {% if report.tests_total %}
+  <h2>Tests</h2>
+  <div class="panel">
+    {% for test in report.failing_tests %}
+    <div class="row">
+      <span>❌</span><span class="name">{{ test }}</span><span class="status different">no longer passes</span>
+    </div>
+    {% else %}
+    <div class="row">
+      <span>✅</span><span class="name">All {{ report.tests_total }} tests that passed when frozen still pass</span>
+      <span class="status same">passing</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   {% if report.unfrozen %}
   <h2>Unfrozen (approved to change, not checked)</h2>
   <div class="panel">
@@ -185,7 +201,7 @@
     <table>
       <tr><th>Time (UTC)</th><th>Event</th><th>Details</th></tr>
       {% for entry in history %}
-      <tr><td class="time">{{ entry.time }}</td><td>{{ entry.event }}</td><td>{{ entry.detail }}</td></tr>
+      <tr><td class="time">{{ entry.time|when }}</td><td>{{ entry.event }}</td><td>{{ entry.detail }}</td></tr>
       {% else %}
       <tr><td colspan="3">No history yet.</td></tr>
       {% endfor %}

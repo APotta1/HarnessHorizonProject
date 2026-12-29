@@ -33,6 +33,15 @@ def _diff_lines(diff: str) -> list[tuple[str, str]]:
     return lines
 
 
+def _when(timestamp: str) -> str:
+    """`2026-12-29T20:13:24+00:00` -> `2026-12-29 20:13:24`"""
+    return timestamp.replace("T", " ").removesuffix("+00:00")
+
+
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}" if count == 1 else f"{count} {word}s"
+
+
 def build(root: Path, report: CheckReport | None = None) -> Path:
     """Run the check (unless a result is given) and write .harness/report.html."""
     report = report or check_all(root)
@@ -42,12 +51,15 @@ def build(root: Path, report: CheckReport | None = None) -> Path:
     for result in report.functions:
         by_file.setdefault(result.file, []).append(result)
 
+    env = Environment(autoescape=True)
+    env.filters["when"] = _when
+    env.globals["plural"] = _plural
     template = files(__package__).joinpath("templates/report.html").read_text()
-    html = Environment(autoescape=True).from_string(template).render(
+    html = env.from_string(template).render(
         project=root.name,
         root=str(root),
-        frozen_at=data.get("frozen_at", ""),
-        generated_at=store.now(),
+        frozen_at=_when(data.get("frozen_at", "")),
+        generated_at=_when(store.now()),
         report=report,
         by_file=by_file,
         icons=ICONS,

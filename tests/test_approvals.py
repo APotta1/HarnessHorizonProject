@@ -86,9 +86,13 @@ def test_freezing_again_locks_unfrozen_functions(project):
     assert {r.name for r in result.functions} == {"save_tasks", "list_tasks"}
 
 
-def test_unfreeze_all(project):
-    assert approvals.unfreeze_all(project) == 2
-    assert check_all(project).functions == []
+def test_unfreeze_all(tmp_path):
+    (tmp_path / "todo.py").write_text(SOURCE)
+    freeze(tmp_path, [tmp_path / "todo.py"], ["echo hi"])
+    assert approvals.unfreeze_all(tmp_path) == 2
+
+    result = check_all(tmp_path)
+    assert result.functions == [] and result.outputs == []  # nothing is protected
 
 
 def test_everything_is_recorded_in_the_history(project):

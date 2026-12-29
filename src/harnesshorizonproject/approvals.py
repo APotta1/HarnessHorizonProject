@@ -49,13 +49,17 @@ def unfreeze(root: Path, ref: str) -> str:
 
 
 def unfreeze_all(root: Path) -> int:
+    """Unfreeze every function and drop the expected outputs, so nothing is protected any more."""
     data = _load(root)
     count = 0
     for rel in list(data["files"]):
         for name in list(data["files"][rel]):
             _unfreeze(data, rel, name)
             count += 1
-    store.log_event(data, "unfreeze", f"all {count} functions")
+    outputs = len(data.get("outputs", []))
+    data["outputs"] = []
+    data.pop("tests", None)
+    store.log_event(data, "unfreeze", f"all {count} functions, {outputs} expected output(s) and saved tests")
     store.save(root, data)
     return count
 

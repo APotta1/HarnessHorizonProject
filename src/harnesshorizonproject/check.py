@@ -1,7 +1,7 @@
 """Compare the code now against the frozen version."""
 
 import difflib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import approvals, outcomes, store
@@ -71,6 +71,8 @@ class CheckReport:
     outputs: list[OutputResult]
     unfrozen: list[str]  # "file::function" names that were unfrozen and aren't checked
     pending: list[dict]  # unfreeze requests waiting for the user
+    failing_tests: list[str] = field(default_factory=list)  # passed when frozen, don't pass now
+    tests_total: int = 0  # how many tests passed when frozen
 
     @property
     def changed(self) -> list[FunctionResult]:
@@ -82,7 +84,7 @@ class CheckReport:
 
     @property
     def clean(self) -> bool:
-        return not self.changed and not self.different
+        return not self.changed and not self.different and not self.failing_tests
 
 
 def check_all(root: Path) -> CheckReport:
@@ -90,11 +92,14 @@ def check_all(root: Path) -> CheckReport:
     functions = check(root)
     data = store.load(root)
     unfrozen = [f"{rel}::{name}" for rel, names in data.get("unfrozen", {}).items() for name in names]
+    tests = data.get("tests")
     return CheckReport(
         functions=functions,
         outputs=outcomes.compare(root, data.get("outputs", [])),
         unfrozen=unfrozen,
         pending=approvals.pending(data),
+        failing_tests=outcomes.compare_tests(root, tests),
+        tests_total=len(tests["passed"]) if tests else 0,
     )
 
 
@@ -129,6 +134,13 @@ def as_text(report: CheckReport, show_diff: bool = False) -> str:
             if result.status != outcomes.SAME:
                 lines += ["      expected:", _indented(result.expected), "      got:", _indented(result.actual)]
 
+    if report.tests_total:
+        lines += ["", f"Tests ({report.tests_total} passed when frozen)"]
+        if report.failing_tests:
+            lines.extend(f"  ❌ {test}   no longer passes" for test in report.failing_tests)
+        else:
+            lines.append("  ✅ all still pass")
+
     if report.unfrozen:
         lines += ["", "Unfrozen (not checked): " + ", ".join(report.unfrozen)]
     if report.pending:
@@ -137,6 +149,8 @@ def as_text(report: CheckReport, show_diff: bool = False) -> str:
     lines += ["", f"{len(report.changed)} of {len(report.functions)} frozen functions changed."]
     if report.outputs:
         lines.append(f"{len(report.different)} of {len(report.outputs)} expected outputs different.")
+    if report.tests_total:
+        lines.append(f"{len(report.failing_tests)} of {report.tests_total} frozen tests no longer pass.")
     return "\n".join(lines)
 
 
@@ -153,6 +167,10 @@ def status_text(data: dict) -> str:
     if outputs:
         lines += ["", "Expected outputs (these commands must keep printing the same thing)"]
         lines.extend(f"  {run['command']}" for run in outputs)
+
+    tests = data.get("tests")
+    if tests:
+        lines += ["", f"Tests that must keep passing: {len(tests['passed'])} (run with `{tests['command']}`)"]
 
     unfrozen = [f"{rel}::{name}" for rel, names in data.get("unfrozen", {}).items() for name in names]
     if unfrozen:

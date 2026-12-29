@@ -22,11 +22,13 @@ def _require_frozen(root: Path) -> dict:
 
 
 def cmd_freeze(args: argparse.Namespace) -> int:
-    data = freeze(_root(args), [Path(p) for p in args.paths], args.run)
+    data = freeze(_root(args), [Path(p) for p in args.paths], args.run, args.tests)
     total = sum(len(functions) for functions in data["files"].values())
     print(f"Frozen {total} functions in {len(data['files'])} file(s).")
     if data["outputs"]:
         print(f"Saved the expected output of {len(data['outputs'])} command(s).")
+    if data.get("tests"):
+        print(f"Saved {len(data['tests']['passed'])} passing test(s) that must keep passing.")
     return 0
 
 
@@ -58,7 +60,9 @@ def cmd_status(args: argparse.Namespace) -> int:
 def cmd_unfreeze(args: argparse.Namespace) -> int:
     root = _root(args)
     if args.all:
-        print(f"Unfroze all {approvals.unfreeze_all(root)} functions. Run `harness freeze` to lock them again.")
+        count = approvals.unfreeze_all(root)
+        print(f"Unfroze all {count} functions and dropped the expected outputs. Nothing is protected now.")
+        print("Run `harness freeze` (with --run for outputs) to lock things again.")
     elif args.function:
         print(f"Unfroze {approvals.unfreeze(root, args.function)}. Run `harness freeze` on its file to lock it again.")
     else:
@@ -109,6 +113,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--run", action="append", metavar="COMMAND",
         help="a command whose output to save, e.g. --run \"python todo.py list\" (repeat for more)",
+    )
+    p.add_argument(
+        "--tests", metavar="COMMAND",
+        help="a pytest command, e.g. --tests \"python -m pytest\"; the tests passing now must keep passing",
     )
     p.set_defaults(func=cmd_freeze)
 

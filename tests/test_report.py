@@ -36,7 +36,7 @@ def test_report_shows_changes_and_escapes_code(tmp_path):
         SOURCE.replace("x < 10", "x <= 10").replace("1. Buy milk", "[1] Buy milk") + "\nshow()\n"
     )
     html = report.build(root).read_text()
-    assert "2 frozen function(s) changed and 1 expected output(s) different." in html
+    assert "Changed: 2 frozen functions, 1 expected output." in html
     assert '<span class="add">+    return x &lt;= 10</span>' in html  # code is escaped, not run as HTML
     assert "[1] Buy milk" in html
 
