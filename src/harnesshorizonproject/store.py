@@ -1,6 +1,7 @@
 """Read and write the frozen state in the project's .harness/ folder."""
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 HARNESS_DIR = ".harness"
@@ -26,3 +27,12 @@ def save(root: Path, data: dict) -> None:
     path = frozen_path(root)
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def log_event(data: dict, event: str, detail: str) -> None:
+    """Add an entry to the history shown in the report: freezes, requests, approvals, unfreezes."""
+    data.setdefault("history", []).append({"time": now(), "event": event, "detail": detail})

@@ -1,5 +1,61 @@
 # HarnessHorizonProject
 
+Freeze code that works, keep prompting your AI agent, and find out the moment it changes anything you froze.
+
+## Quick start
+
+Run these from the project folder. `--root` is the folder of the project you're protecting.
+
+**1. Freeze working code**, and save what some example commands print:
+```bash
+uv run harness --root examples/todo_app freeze todo.py --run "python todo.py add Buy milk" --run "python todo.py list"
+```
+
+**2. Check for changes** after the AI edits something (add `--diff` to see the changed lines):
+```bash
+uv run harness --root examples/todo_app check --diff
+```
+
+**3. See the report** in your browser:
+```bash
+uv run harness --root examples/todo_app report --open
+```
+
+**Other commands**
+
+| Command | What it does |
+|---|---|
+| `harness status` | List what's frozen and any requests waiting for you |
+| `harness requests` | List the AI's unfreeze requests |
+| `harness approve r1` / `harness reject r1` | Allow or refuse a request |
+| `harness unfreeze todo.py::save_tasks` | Unfreeze one function yourself (or `--all`) |
+| `harness freeze todo.py` | Freeze again: approves the current code and outputs |
+| `harness install-hook` | Block git commits when frozen code changed (`--remove` to undo) |
+
+**Connect it to an AI agent (MCP)**
+
+The AI gets five tools: `list_frozen`, `check`, `report`, `freeze` (refuses while frozen code has changed) and `request_unfreeze`. It has no way to approve or unfreeze: only you can, with the commands above.
+
+- **Claude Code:**
+  ```bash
+  claude mcp add harness -- uv --directory "<path to HarnessHorizonProject>" run harness-mcp --root "<path to your project>"
+  ```
+- **Cline, Continue, and other MCP tools:** add this to the tool's MCP settings:
+  ```json
+  {
+    "mcpServers": {
+      "harness": {
+        "command": "uv",
+        "args": ["--directory", "<path to HarnessHorizonProject>", "run", "harness-mcp", "--root", "<path to your project>"]
+      }
+    }
+  }
+  ```
+
+**Run the harness's own tests:** `uv run pytest`
+
+---
+
 ## 1. Why am I doing this?
 
 - **Who it's for**
@@ -160,11 +216,12 @@
   - Freeze the first code with one tool call, then keep prompting as usual
   - The harness checks every change against the frozen code and saved outcomes
 
-- **MCP tools it provides** (first draft)
-  - `freeze`: lock the current code and record its expected outcomes
+- **MCP tools it provides**
+  - `list_frozen`: show what's frozen, so the agent knows what to leave alone
+  - `freeze`: lock code and record its expected outcomes (refuses while frozen code has changed, so the agent can't approve its own changes)
   - `check`: compare the code now against the frozen version and rerun the saved outcomes
-  - `request_change`: ask the user to approve a change to frozen code
-  - `report`: show what's frozen, what changed, and what was blocked
+  - `request_unfreeze`: ask the user to approve a change to frozen code
+  - `report`: write the HTML report of what's frozen, what changed, and the history
 
 - **Seeing that nothing changed**
   - A visual report (for example, an HTML page) that lists every frozen function
@@ -311,7 +368,7 @@
   | Job | Tool | Why |
   |---|---|---|
   | Language | **Python 3.11+** | Simplest choice, and the code it protects is Python too |
-  | MCP server | **Official `mcp` Python SDK** (FastMCP) | Turns plain Python functions into MCP tools with very little code |
+  | MCP server | **Official `mcp` Python SDK** (v2, `MCPServer`) | Turns plain Python functions into MCP tools with very little code |
   | Finding and hashing functions | **`ast`** (built into Python) | Splits code into functions and compares structure, so whitespace and comments are ignored automatically |
   | Saving expected outcomes | **pytest** + JSON files | Runs existing tests and saves the results of each function with sample inputs |
   | Before-and-after differences | **`difflib`** (built into Python) | Shows exactly which lines changed in the report |
@@ -341,10 +398,13 @@ HarnessHorizonProject/
 ├── src/
 │   └── harnesshorizonproject/
 │       ├── __init__.py
-│       ├── server.py         ← the MCP server: freeze, check, request_change, report
+│       ├── cli.py            ← the `harness` commands
+│       ├── server.py         ← the MCP server: list_frozen, freeze, check, request_unfreeze, report
 │       ├── freeze.py         ← finds functions with ast, hashes them, saves a snapshot
-│       ├── outcomes.py       ← runs functions with sample inputs and saves the results
+│       ├── outcomes.py       ← runs example commands and saves what they print
 │       ├── check.py          ← compares the current code to the frozen version
+│       ├── approvals.py      ← unfreeze requests, approvals, and unfreezing
+│       ├── hook.py           ← the git pre-commit hook
 │       ├── store.py          ← reads and writes the .harness/ files
 │       ├── report.py         ← builds the HTML report
 │       └── templates/
