@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from harnesshorizonproject!")
+"""HarnessHorizon: freeze working code and detect when an AI agent changes it."""

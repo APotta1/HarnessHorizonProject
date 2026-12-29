@@ -1,7 +1,7 @@
 [project]
 name = "harnesshorizonproject"
 version = "0.1.0"
-description = "Add your description here"
+description = "Freeze working code and detect when an AI agent changes it"
 readme = "README.md"
 authors = [
     { name = "APotta1", email = "anishpotta1@gmail.com" }
@@ -10,7 +10,7 @@ requires-python = ">=3.13"
 dependencies = []
 
 [project.scripts]
-harnesshorizonproject = "harnesshorizonproject:main"
+harness = "harnesshorizonproject.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.15,<0.12.0"]
