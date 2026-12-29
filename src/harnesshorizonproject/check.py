@@ -151,6 +151,12 @@ def as_text(report: CheckReport, show_diff: bool = False) -> str:
         lines.append(f"{len(report.different)} of {len(report.outputs)} expected outputs different.")
     if report.tests_total:
         lines.append(f"{len(report.failing_tests)} of {report.tests_total} frozen tests no longer pass.")
+    if not report.clean:
+        lines += [
+            "",
+            "To fix: undo the change, or, if you want to keep it, run `harness freeze` on the file to approve it"
+            " (this also accepts the new outputs and test results).",
+        ]
     return "\n".join(lines)
 
 

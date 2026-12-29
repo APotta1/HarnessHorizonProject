@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "APotta1", email = "anishpotta1@gmail.com" }
 ]
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = [
     "jinja2>=3.1.6",
     "mcp[cli]>=2.4.1",
